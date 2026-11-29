@@ -1,24 +1,19 @@
 { config, pkgs, lib, inputs, ... }:
 
-with lib;
 let
   cfg = config.modules.apps.antigravity;
+  agy = inputs.antigravity.packages.${pkgs.stdenv.hostPlatform.system};
 in {
-  options.modules.apps.antigravity = {
-    enable = mkOption {
-      type = types.bool;
+  options.modules.apps.antigravity.enable =
+    lib.mkEnableOption "Google Antigravity apps (orchestrator, ide, cli)" // {
       default = true;
-      description = "Enable Google Antigravity apps (orchestrator, ide, cli)";
     };
-  };
 
-  config = mkIf cfg.enable {
-    home-manager.users.${config.modules.user.name} = {
-      home.packages = [
-        inputs.antigravity.packages.${pkgs.stdenv.hostPlatform.system}.google-antigravity
-        inputs.antigravity.packages.${pkgs.stdenv.hostPlatform.system}.google-antigravity-ide
-        inputs.antigravity.packages.${pkgs.stdenv.hostPlatform.system}.google-antigravity-cli
-      ];
-    };
+  config = lib.mkIf (cfg.enable && config.modules.apps.enable) {
+    home-manager.users.${config.modules.user.name}.home.packages = [
+      agy.google-antigravity
+      agy.google-antigravity-ide
+      agy.google-antigravity-cli
+    ];
   };
 }

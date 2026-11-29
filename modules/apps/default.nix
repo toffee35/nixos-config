@@ -1,12 +1,11 @@
 { config, pkgs, lib, ... }:
 
-with lib;
 let
   cfg = config.modules.apps;
 
   # Runs a program inside a systemd scope with a soft memory cap, by replacing
   # the binaries in the profile rather than wrapping the autostart line: a cap
-  # in hyprland's exec-once would be bypassed by wofi, by the .desktop entry
+  # in niri's spawn-at-startup would be bypassed by the launcher, by the .desktop entry
   # and by launching from a terminal. The .desktop files call these by name
   # (Exec=Discord, Exec=Telegram), so all paths go through the cap.
   #
@@ -25,19 +24,21 @@ let
       '') bins;
     };
 in {
-  options.modules.apps = {
-    enable = mkOption {
-      type = types.bool;
+  options.modules.apps.enable =
+    lib.mkEnableOption "standard user applications and nix-ld" // {
       default = true;
-      description = "Enable standard user applications and nix-ld";
     };
-  };
 
-  config = mkIf cfg.enable {
+  config = lib.mkIf cfg.enable {
     # Lutris still bundles GTK2 for legacy game runtimes. New nixpkgs marks
     # GTK2 broken due to deprecation; keep this one compatibility dependency
     # available until Lutris drops it, without allowing broken packages broadly.
     nixpkgs.config.problems.handlers."gtk+".broken = "warn";
+
+    # AppImages bundle their own libxkbcommon, which looks for keyboard layouts
+    # in /usr/share/X11/xkb (absent on NixOS) and then segfaults inside GTK.
+    # Point it at the system data; NixOS's own libxkbcommon reads the same files.
+    environment.sessionVariables.XKB_CONFIG_ROOT = "${pkgs.xkeyboard-config}/share/X11/xkb";
 
     # Enable nix-ld to run unpatched dynamic binaries (important for precompiled CLI tools, etc.)
     programs.nix-ld = {
@@ -48,13 +49,24 @@ in {
         # (e.g. pip/uv-installed PyTorch wheels) find CUDA without manual LD_LIBRARY_PATH.
         # Kept in sync with the driver package used in modules/hardware/nvidia.nix.
         config.hardware.nvidia.package
-      ] ++ optionals config.modules.development.cuda.enable [
+      ] ++ lib.optionals config.modules.development.cuda.enable [
         # CUDA runtime (libcudart, libcublas, ...) for prebuilt wheels such as
         # llama-cpp-python's cu130 build, which link libcudart.so.13 directly.
         config.modules.development.cuda.package
       ] ++ [
         zlib
         fuse3
+        # Not bundled by linuxdeploy-built AppImages (YummyWatch, Tauri apps),
+        # which expect them from the host system.
+        e2fsprogs # libcom_err
+        fribidi
+        libgbm
+        gmp
+        libgpg-error
+        harfbuzz
+        pipewire
+        pipewire.jack # libjack, routed to PipeWire
+        wayland
         alsa-lib
         at-spi2-atk
         atk
@@ -120,6 +132,7 @@ in {
         opencode
         claude-code
         codex
+        (callPackage ../../pkgs/kimi-code { }) # Kimi Code CLI, `kimi`
         grok-build
         chatgpt
         hmcl
