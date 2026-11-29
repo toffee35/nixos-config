@@ -1,15 +1,14 @@
 { config, pkgs, lib, ... }:
 
-with lib;
 let
   cfg = config.modules.desktop.gracefulShutdown;
   user = config.modules.user.name;
 
-  hyprctl = "${pkgs.hyprland}/bin/hyprctl";
+  niri = lib.getExe config.modules.desktop.niri.package;
   jq = "${pkgs.jq}/bin/jq";
 
   # Closes every app while the compositor is still alive. Left to the normal
-  # shutdown order, Hyprland goes first: its clients lose the display and die
+  # shutdown order, the compositor goes first: its clients lose the display and die
   # mid-flight, which OBS reports as a crash (the next start offers safe mode)
   # and Chrome records as one (the next start asks to restore tabs).
   #
@@ -18,7 +17,7 @@ let
   # session. SIGTERM to the browser process ends it as a whole — tested on a
   # throwaway profile, exit_type comes out "SessionEnded", not "Crashed".
   #
-  # Everything else gets closewindow, i.e. the same as clicking its close
+  # Everything else gets close-window, i.e. the same as clicking its close
   # button — tested with OBS, which then clears its crash sentinel.
   #
   # DRY_RUN=1 prints the actions without taking them.
@@ -41,18 +40,22 @@ let
     for pid in $browsers; do run kill -TERM "$pid"; done
 
     # Every remaining window, except the browsers already being shut down.
-    ${hyprctl} clients -j \
-      | ${jq} -r '.[] | select((.class | ascii_downcase | test("chrom")) | not) | "\(.address) \(.pid)"' \
-      | while read -r addr pid; do
-          run ${hyprctl} dispatch "hl.dsp.window.close({window=\"address:$addr\"})"
-          echo "$pid" >> "''${XDG_RUNTIME_DIR:-/tmp}/close-apps.pids"
+    pidfile="''${XDG_RUNTIME_DIR:-/tmp}/close-apps.pids"
+    [ -z "''${DRY_RUN:-}" ] && rm -f "$pidfile"
+    ${niri} msg -j windows \
+      | ${jq} -r '.[] | select((.app_id // "" | ascii_downcase | test("chrom")) | not) | "\(.id) \(.pid // empty)"' \
+      | while read -r id pid; do
+          run ${niri} msg action close-window --id "$id"
+          if [ -z "''${DRY_RUN:-}" ] && [ -n "$pid" ]; then
+            echo "$pid" >> "$pidfile"
+          fi
         done
 
-    [ -n "$DRY_RUN" ] && exit 0
+    [ -n "''${DRY_RUN:-}" ] && exit 0
 
     # Give them time to save and exit, bounded by logind's InhibitDelayMaxSec.
-    pids="$browsers $(cat "''${XDG_RUNTIME_DIR:-/tmp}/close-apps.pids" 2>/dev/null)"
-    rm -f "''${XDG_RUNTIME_DIR:-/tmp}/close-apps.pids"
+    pids="$browsers $(cat "$pidfile" 2>/dev/null)"
+    rm -f "$pidfile"
     for _ in $(seq 40); do
       alive=""
       for p in $pids; do kill -0 "$p" 2>/dev/null && alive=1; done
@@ -65,27 +68,29 @@ let
   # the power button, `poweroff`, `reboot`, `sudo reboot`, the SDDM menu —
   # goes through logind, which first broadcasts PrepareForShutdown(true) and
   # waits for delay-lock holders to let go. That window is when close-apps
-  # runs, with Hyprland still up. Exiting releases the lock and the shutdown
+  # runs, with niri still up. Exiting releases the lock and the shutdown
   # carries on.
   watcher = pkgs.writeShellScript "close-apps-on-shutdown" ''
-    ${pkgs.dbus}/bin/dbus-monitor --system \
-      "type='signal',interface='org.freedesktop.login1.Manager',member='PrepareForShutdown'" \
-      | while read -r line; do
-          case "$line" in
-            *"boolean true"*) ${close-apps}/bin/close-apps; exit 0 ;;
-          esac
-        done
+    exec 3< <(${pkgs.dbus}/bin/dbus-monitor --system \
+      "type='signal',interface='org.freedesktop.login1.Manager',member='PrepareForShutdown'")
+    monitor_pid=$!
+    trap 'kill "$monitor_pid" 2>/dev/null || true' EXIT
+    while read -r line <&3; do
+      case "$line" in
+        *"boolean true"*)
+          ${close-apps}/bin/close-apps
+          exit 0
+          ;;
+      esac
+    done
   '';
 in {
-  options.modules.desktop.gracefulShutdown = {
-    enable = mkOption {
-      type = types.bool;
+  options.modules.desktop.gracefulShutdown.enable =
+    lib.mkEnableOption "closing apps cleanly before shutdown, reboot or leaving niri" // {
       default = true;
-      description = "Close apps cleanly before shutdown, reboot or leaving Hyprland";
     };
-  };
 
-  config = mkIf cfg.enable {
+  config = lib.mkIf (cfg.enable && config.modules.desktop.niri.enable) {
     # logind waits at most this long for delay-lock holders (default 5 s).
     services.logind.settings.Login.InhibitDelayMaxSec = 15;
 
@@ -107,12 +112,6 @@ in {
         };
         Install.WantedBy = [ "graphical-session.target" ];
       };
-
-      # $mod+M quits Hyprland directly, which would crash every app the same
-      # way; close them first.
-      wayland.windowManager.hyprland.settings.bind = [
-        { _args = [ "SUPER + M" (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("close-apps && ${hyprctl} dispatch 'hl.dsp.exit()'")'') ]; }
-      ];
     };
   };
 }

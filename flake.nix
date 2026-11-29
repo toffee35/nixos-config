@@ -74,6 +74,7 @@
         config.allowUnfree = true;
       };
       laptop = self.nixosConfigurations.laptop.config;
+      laptopUser = laptop.modules.user.name;
     in
     {
       formatter.${system} = pkgs.nixfmt-tree;
@@ -87,19 +88,16 @@
         text = builtins.readFile ./scripts/migrate-secrets.sh;
       };
       checks.${system} = {
-        hyprland = pkgs.runCommand "hyprland-config-check" { } ''
-          export XDG_RUNTIME_DIR="$TMPDIR"
-          ${pkgs.hyprland}/bin/Hyprland --verify-config \
-            -c ${laptop.home-manager.users.n.xdg.configFile."hypr/hyprland.lua".source} \
-            > "$out" 2>&1
-        '';
+        # The niri config is already validated while building it
+        # (modules/desktop/niri.nix); this makes `nix flake check` cover it.
+        niri = laptop.home-manager.users.${laptopUser}.xdg.configFile."niri/config.kdl".source;
         configuration =
           assert !laptop.services.auto-cpufreq.enable;
           assert laptop.services.tlp.enable;
           assert builtins.all (c: pkgs.lib.hasInfix "@sha256:" c.image) (
             builtins.attrValues laptop.virtualisation.oci-containers.containers
           );
-          assert !(laptop.home-manager.users.n.home.sessionVariables ? PKG_CONFIG_PATH);
+          assert !(laptop.home-manager.users.${laptopUser}.home.sessionVariables ? PKG_CONFIG_PATH);
           pkgs.runCommand "configuration-invariants" { } "touch $out";
         scripts =
           pkgs.runCommand "maintenance-shellcheck"

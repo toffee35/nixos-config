@@ -8,17 +8,16 @@
 
   # ── Display ────────────────────────────────────────────────────────────────
 
-  # The built-in CSOT MNG007DA1-1 panel advertises BT.2020 input in its EDID,
-  # so Hyprland picks wide color gamut, but its primaries are plain sRGB
-  # (R 0.640/0.330, G 0.300/0.600, B 0.150/0.060). Pin sRGB so colors are not
-  # remapped for a gamut the panel cannot show.
-  # It also advertises HDR (ST2084, ~500 nit), so Hyprland 0.57 switches it to
-  # HDR whenever a window goes fullscreen (auto HDR): a modeset blink and a
-  # washed-out picture. supports_hdr=-1 hides HDR on this panel only.
-  modules.desktop.hyprland.monitors = [
-    "eDP-1,preferred,auto,1,cm=srgb,supports_hdr=-1"
-    ",preferred,auto,1"
-  ];
+  # Built-in CSOT MNG007DA1-1 panel, 2560x1600 at 165 Hz. niri ignores the
+  # panel's BT.2020/HDR claims (it has no colour management), which is what the
+  # panel's plain-sRGB primaries want anyway.
+  modules.desktop.niri.outputs = ''
+    output "eDP-1" {
+        mode "2560x1600@165.019"
+        scale 1
+        position x=0 y=0
+    }
+  '';
 
   # ── Boot & Kernel ──────────────────────────────────────────────────────────
 
@@ -131,7 +130,8 @@
   users.users.${config.modules.user.name} = {
     isNormalUser = true;
     description = "NixOS User";
-    extraGroups = [ "networkmanager" "wheel" "audio" "video" ];
+    # `input` lets DMS's evdev manager read CapsLock/NumLock state for its OSD.
+    extraGroups = [ "networkmanager" "wheel" "audio" "video" "input" ];
 
     # Phone's SSH key. Only the PUBLIC half lives here — safe to commit; the
     # private half lives on the phone alone and is never stored in this repo.

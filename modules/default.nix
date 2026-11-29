@@ -9,15 +9,12 @@
     ./desktop/easyeffects.nix
     ./desktop/gnome-keyring.nix
     ./desktop/graceful-shutdown.nix
-    ./desktop/hypridle.nix
-    ./desktop/hyprland.nix
-    ./desktop/hyprlock.nix
     ./desktop/kitty.nix
+    ./desktop/niri.nix
     ./desktop/sddm.nix
+    ./desktop/session-tools.nix
     ./desktop/theme-gtk.nix
     ./desktop/thunar.nix
-    ./desktop/waybar.nix
-    ./desktop/wofi.nix
     ./development/cuda.nix
     ./development/docker.nix
     ./development/languages.nix
@@ -36,7 +33,6 @@
     ./nix-settings.nix
     ./secrets.nix
     ./shell/zsh.nix
-    ./theme.nix
     ./user.nix
   ];
 }

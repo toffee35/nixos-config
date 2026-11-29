@@ -1,43 +1,33 @@
 { config, pkgs, lib, ... }:
 
-with lib;
 let
   cfg = config.modules.desktop.sddm;
-in {
-  options.modules.desktop.sddm = {
-    enable = mkOption {
-      type = types.bool;
-      default = true;
-      description = "Enable SDDM display manager with astronaut theme";
+
+  # Show the actual login name (e.g. "n") instead of the account's GECOS
+  # description ("NixOS User"), which is what UseRealName displays by default.
+  sddmTheme = pkgs.sddm-astronaut.override {
+    themeConfig = {
+      UseRealName = "false";
     };
   };
+in {
+  options.modules.desktop.sddm.enable =
+    lib.mkEnableOption "SDDM display manager with astronaut theme" // {
+      default = true;
+    };
 
-  config = mkIf cfg.enable {
-    environment.systemPackages = [
-      (pkgs.sddm-astronaut.override {
-        # Show the actual login name (e.g. "n") instead of the account's GECOS
-        # description ("NixOS User"), which is what UseRealName displays by default.
-        themeConfig = {
-          UseRealName = "false";
-        };
-      })
-    ];
+  config = lib.mkIf cfg.enable {
+    environment.systemPackages = [ sddmTheme ];
 
     services.xserver.enable = true;
 
-    services.displayManager.defaultSession = "hyprland";
+    # The default session (niri) is set by ./niri.nix (via programs.niri).
 
     services.displayManager.sddm = {
       enable = true;
       wayland.enable = true;
       theme = "sddm-astronaut-theme";
-      extraPackages = [
-        (pkgs.sddm-astronaut.override {
-          themeConfig = {
-            UseRealName = "false";
-          };
-        })
-      ];
+      extraPackages = [ sddmTheme ];
       settings = {
         Users = {
           RememberLastUser = true;

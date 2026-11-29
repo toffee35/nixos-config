@@ -1,6 +1,5 @@
 { config, pkgs, lib, ... }:
 
-with lib;
 let
   cfg = config.modules.hardware.nvidia;
   toolsPatchelf = pkgs.callPackage ../../pkgs/nvidia-patchelf.nix { };
@@ -18,15 +17,12 @@ let
     '';
   });
 in {
-  options.modules.hardware.nvidia = {
-    enable = mkOption {
-      type = types.bool;
+  options.modules.hardware.nvidia.enable =
+    lib.mkEnableOption "Nvidia proprietary driver with Wayland support" // {
       default = true;
-      description = "Enable Nvidia proprietary driver with Wayland/Hyprland support";
     };
-  };
 
-  config = mkIf cfg.enable {
+  config = lib.mkIf cfg.enable {
     # Enable hardware graphics acceleration
     hardware.graphics = {
       enable = true;
@@ -43,7 +39,7 @@ in {
       # Required for proper suspend/resume: installs nvidia-suspend/resume/hibernate
       # systemd units that save/restore VRAM and modeset state. Without this, resuming
       # from lid-close sleep hits "Failed to apply atomic modeset" and crashes the
-      # Hyprland session (seen in journalctl as nv_drm_atomic_commit errors).
+      # compositor session (seen in journalctl as nv_drm_atomic_commit errors).
       powerManagement.enable = true;
       powerManagement.finegrained = false;
 

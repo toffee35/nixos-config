@@ -1,23 +1,19 @@
 { config, pkgs, lib, ... }:
 
-with lib;
 let
   cfg = config.modules.desktop.gnome-keyring;
 in {
-  options.modules.desktop.gnome-keyring = {
-    enable = mkOption {
-      type = types.bool;
+  options.modules.desktop.gnome-keyring.enable =
+    lib.mkEnableOption ''
+      gnome-keyring as the freedesktop Secret Service provider.
+      niri ships no keyring of its own, so without this nothing owns
+      org.freedesktop.secrets and apps that store credentials there (Zed,
+      browsers, GitHub CLI) fail with "The name is not activatable"
+    '' // {
       default = true;
-      description = ''
-        Enable gnome-keyring as the freedesktop Secret Service provider.
-        Hyprland ships no keyring of its own, so without this nothing owns
-        org.freedesktop.secrets and apps that store credentials there (Zed,
-        browsers, GitHub CLI) fail with "The name is not activatable".
-      '';
     };
-  };
 
-  config = mkIf cfg.enable {
+  config = lib.mkIf cfg.enable {
     services.gnome.gnome-keyring.enable = true;
 
     # pam_gnome_keyring starts the daemon and unlocks the login keyring with the

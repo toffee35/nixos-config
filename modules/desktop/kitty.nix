@@ -1,22 +1,34 @@
-{ config, pkgs, lib, ... }:
+{ config, lib, ... }:
 
-with lib;
 let
   cfg = config.modules.desktop.kitty;
-in {
-  options.modules.desktop.kitty = {
-    enable = mkOption {
-      type = types.bool;
-      default = true;
-      description = "Enable Kitty terminal emulator with Tokyo Night theme";
-    };
-  };
 
-  config = mkIf cfg.enable {
+  # Tokyo Night Dark palette
+  palette = {
+    bg = "#1a1b26";
+    bg-dark = "#1f2335";
+    fg = "#a9b1d6";
+    fg-bright = "#c0caf5";
+    accent = "#7aa2f7";
+    accent2 = "#bb9af7";
+    muted = "#414868";
+    selection-bg = "#283457";
+    red = "#f7768e";
+    green = "#9ece6a";
+    yellow = "#e0af68";
+    cyan-alt = "#7db9f5";
+    teal = "#73daca";
+    inactive-tab-bg = "#353749";
+  };
+in {
+  options.modules.desktop.kitty.enable =
+    lib.mkEnableOption "Kitty terminal emulator with Tokyo Night theme" // {
+      default = true;
+    };
+
+  config = lib.mkIf cfg.enable {
     home-manager.users.${config.modules.user.name} = {
-      programs.kitty = let
-        palette = config.modules.theme.palette;
-      in {
+      programs.kitty = {
         enable = true;
         font = {
           name = "JetBrainsMono Nerd Font";
@@ -30,12 +42,11 @@ in {
 
           # kitty remembers the size of the last window it had, and since 0.49
           # that includes a maximized state: every new terminal then opened
-          # maximized and dwindle would not tile it — the window stayed
-          # full-screen while others squeezed in beside it. Verified by
-          # elimination: this option alone fixes it, start_as=normal does not.
+          # maximized instead of normal-sized. Verified by elimination: this
+          # option alone fixes it, start_as=normal does not.
           remember_window_size = "no";
 
-          # Tokyo Night Dark color scheme (from modules/theme.nix)
+          # Tokyo Night Dark color scheme
           background = palette.bg;
           foreground = palette.fg;
           selection_background = palette.selection-bg;

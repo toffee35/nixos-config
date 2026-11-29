@@ -1,6 +1,5 @@
 { config, pkgs, lib, ... }:
 
-with lib;
 let
   cfg = config.modules.desktop.thunar;
   dockerBookmarks = pkgs.writeShellScript "thunar-docker-bookmarks" ''
@@ -24,15 +23,12 @@ let
     done
   '';
 in {
-  options.modules.desktop.thunar = {
-    enable = mkOption {
-      type = types.bool;
+  options.modules.desktop.thunar.enable =
+    lib.mkEnableOption "Thunar file manager" // {
       default = true;
-      description = "Enable Thunar file manager";
     };
-  };
 
-  config = mkIf cfg.enable {
+  config = lib.mkIf cfg.enable {
     programs.thunar = {
       enable = true;
       plugins = with pkgs; [
@@ -79,32 +75,9 @@ in {
         categories = [ "System" "FileManager" ];
       };
 
-      # Nothing in the session could ever ask for a password: polkit itself was
-      # enabled, but no authentication agent ran, so any privileged request just
-      # failed silently. That is also what kept gvfs's admin:// backend from
-      # mounting, which is how Thunar reaches files as root — it asks polkit,
-      # and polkit needs an agent to show the prompt.
-      #
-      # hyprpolkitagent is the one Hyprland ships for this. A user service tied
-      # to the session rather than an exec-once, so systemd restarts it if it
-      # dies.
-      systemd.user.services.hyprpolkitagent = {
-        Unit = {
-          Description = "Polkit authentication agent";
-          PartOf = [ "graphical-session.target" ];
-          After = [ "graphical-session.target" ];
-        };
-        Service = {
-          ExecStart = "${pkgs.hyprpolkitagent}/libexec/hyprpolkitagent";
-          Restart = "on-failure";
-        };
-        Install.WantedBy = [ "graphical-session.target" ];
-      };
-
-      # Bind shortcut only if Hyprland is also enabled
-      wayland.windowManager.hyprland.settings.bind = mkIf config.modules.desktop.hyprland.enable [
-        { _args = [ "SUPER + E" (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("thunar")'') ]; }
-      ];
+      # gvfs's admin:// backend (Thunar as root) asks polkit, and polkit needs
+      # an authentication agent to show the prompt. Dux Shell (DMS) runs one
+      # in the niri session; see ./niri.nix.
     };
   };
 }
