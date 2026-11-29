@@ -130,12 +130,9 @@ in {
         vlc
         lutris
         opencode
-        claude-code
-        codex
+        deepseek-harness
         (callPackage ../../pkgs/kimi-code { }) # Kimi Code CLI, `kimi`
         grok-build
-        chatgpt
-        hmcl
         imv
         xdg-utils
       ];
