@@ -1,6 +1,5 @@
 { config, pkgs, lib, ... }:
 
-with lib;
 let
   cfg = config.modules.development.languages;
 
@@ -14,17 +13,12 @@ let
     ipykernel
   ]);
 in {
-  options.modules.development.languages = {
-    enable = mkOption {
-      type = types.bool;
+  options.modules.development.languages.enable =
+    lib.mkEnableOption "development languages, compilers, and IDEs" // {
       default = true;
-      description = "Enable development languages, compilers, and IDEs";
     };
-  };
 
-  config = mkIf cfg.enable {
-
-
+  config = lib.mkIf cfg.enable {
     home-manager.users.${config.modules.user.name} = {
       # The env ships its kernelspec only under its own store path, which the
       # VSCodium Jupyter extension never scans — it looks in
@@ -50,52 +44,36 @@ in {
       home.sessionVariables.UV_PYTHON_PREFERENCE = "only-managed";
 
       home.packages = with pkgs; [
-        # Python Stack
+        # Python
         pythonEnv
         uv
 
-        # Go Stack
-        go
-        gopls
-        go-tools # staticcheck
-        delve
-
-        # JavaScript
+        # JavaScript / TypeScript
         nodejs
         pnpm
         tsx # run .ts files directly
-
-        # Infrastructure as Code
-        terraform
-        terraform-ls
-
-        # Global build tools and libraries for Rust/Python compiling
-        pkg-config
-        openssl
-        gcc
-        gnumake # Run Makefile targets.
-        just
-
-        # JetBrains IDEs
-        jetbrains.pycharm
-        jetbrains.rust-rover
-        jetbrains.webstorm
-        jetbrains.goland
-
-        # Zed Editor
-        zed-editor
-
-        # Remaining toolchains, installed globally (no per-project devShells).
         typescript
-        bun
+
+        # Rust
         rustc
         cargo
         rustfmt
         clippy
         cargo-audit
         cargo-deny
-      ];
 
+        # Native build tools and libraries
+        pkg-config
+        openssl
+        gcc
+        gnumake
+        just
+
+        # IDEs and editors
+        jetbrains.pycharm
+        jetbrains.rust-rover
+        zed-editor
+      ];
 
       # VSCodium setup via Home Manager
       programs.vscodium = {
@@ -109,8 +87,6 @@ in {
             ms-toolsai.jupyter-keymap
             ms-toolsai.vscode-jupyter-cell-tags
             charliermarsh.ruff
-            golang.go
-            hashicorp.terraform
             bbenoist.nix
           ];
           userSettings = {
