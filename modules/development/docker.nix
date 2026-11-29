@@ -26,8 +26,8 @@ in {
     # NixOS has this built in, so no hand-rolled unit — weekly, and only things
     # older than a week.
     #
-    # allVolumes stays false: the volumes hold the portainer, transmission and
-    # ollama data. No `-a` either, which would drop images that are merely not
+    # allVolumes stays false: the volumes hold the portainer and transmission
+    # data. No `-a` either, which would drop images that are merely not
     # running.
     virtualisation.docker.autoPrune = {
       enable = true;

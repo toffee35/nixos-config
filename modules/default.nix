@@ -18,7 +18,6 @@
     ./development/cuda.nix
     ./development/docker.nix
     ./development/languages.nix
-    ./development/ollama.nix
     ./development/samba.nix
     ./hardware/audio.nix
     ./hardware/avahi.nix

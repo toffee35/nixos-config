@@ -15,8 +15,7 @@ mkdir -p "$repo/secrets"
 for entry in \
   wireguard:/etc/wireguard/private.key \
   samba:/etc/samba/container-env \
-  portainer:/etc/portainer/admin-password \
-  webui:/var/lib/open-webui/secret.env; do
+  portainer:/etc/portainer/admin-password; do
   name=${entry%%:*}
   source=${entry#*:}
   target=$repo/secrets/$name.json

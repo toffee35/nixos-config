@@ -17,7 +17,7 @@ The helper never prints plaintext, checks round-trip decryption, preserves
 existing ciphertext and keeps the original service files. Until migration,
 modules keep using the existing paths. Once ciphertext is tracked by Git,
 the next build uses `/run/secrets/*` through sops-nix. Existing passwords and
-the Open WebUI signing key are preserved, not regenerated.
+keys are preserved, not regenerated.
 
 Do not delete the original files until decryption and service startup have
 been verified on the target machine. Updating a migrated secret means editing

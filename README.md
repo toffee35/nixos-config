@@ -16,7 +16,7 @@ secrets/                     # encrypted credentials; see secrets/README.md
   nix-settings.nix           # flakes, caches, gc
   hardware/                  # audio + Bluetooth, nvidia, boot (GRUB), battery, legion-rgb, quadcast-rgb, wireguard
   desktop/                   # niri + Dux Shell (DMS), session-tools, sddm, thunar, kitty, theme-gtk, easyeffects
-  development/                # docker, languages (dev toolchains/IDEs), ollama
+  development/                # docker, samba, cuda, languages (dev toolchains/IDEs)
   apps/                       # browsers, chat, media, mime defaults
   shell/                      # zsh
 ```
@@ -105,31 +105,6 @@ Implementation and activation instructions: [reliability changes](docs/reliabili
   when polkit asks. `security.polkit.enablePkexecWrapper` is required on recent
   NixOS; an authentication agent alone is insufficient. File ownership and
   permissions inside Docker's storage are not changed.
-
-- **Local AI** (`development/ollama.nix`): Ollama and Open WebUI run in Docker,
-  connected over the `ollama-webui` network. Open <http://localhost:3000> and create
-  the first account (it becomes the administrator). Authentication stays enabled.
-  Ollama's API is available at <http://localhost:11434>; both published ports bind
-  to loopback only. For remote access, forward port 3000 over SSH.
-  NVIDIA Container Toolkit generates CDI configuration; only Ollama receives
-  `nvidia.com/gpu=all`. Open WebUI uses the GPU through Ollama's API.
-  Models live in the `ollama` volume, chats/settings in `open-webui`, and the
-  signing key in `/var/lib/open-webui/secret.env` (or `/run/secrets/webui` after
-  migration); preserve the key along with both volumes.
-  No model is downloaded automatically. To load a model and check GPU use:
-
-  ```bash
-  docker exec -it ollama ollama pull <model>
-  docker exec -it ollama ollama run <model>
-  docker exec ollama ollama ps
-  docker exec ollama nvidia-smi
-  ```
-
-  Disable the stack with `modules.development.ollama.enable = false` (disabling
-  the Docker module also disables it). Images can be pinned via `ollamaImage`
-  and `webuiImage` under that option namespace. All five containers use fixed
-  image digests. To update, inspect a new image's RepoDigests, change its digest
-  in Nix, build, then activate. `nix flake update` does not update Docker images.
 
 - **NVIDIA suspend/resume** (`hardware/nvidia.nix`): `powerManagement.enable = true` is required —
   without it, resuming from lid-close sleep corrupts the DRM atomic modeset and crashes the

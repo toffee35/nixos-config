@@ -13,10 +13,6 @@ let
       legacy = "/etc/portainer/admin-password";
       restartUnits = [ "docker-portainer.service" ];
     };
-    webui = {
-      legacy = "/var/lib/open-webui/secret.env";
-      restartUnits = [ "docker-open-webui.service" ];
-    };
   };
   encrypted = name: ../secrets + "/${name}.json";
   migrated = name: builtins.pathExists (encrypted name);
