@@ -1,6 +1,5 @@
 { config, pkgs, lib, inputs, ... }:
 
-with lib;
 let
   cfg = config.modules.hardware.legion-rgb;
 
@@ -16,15 +15,12 @@ let
     '';
   };
 in {
-  options.modules.hardware.legion-rgb = {
-    enable = mkOption {
-      type = types.bool;
+  options.modules.hardware.legion-rgb.enable =
+    lib.mkEnableOption "4JX L5P-Keyboard-RGB backlight controller and udev rules" // {
       default = true;
-      description = "Enable 4JX L5P-Keyboard-RGB backlight controller and udev rules";
     };
-  };
 
-  config = mkIf cfg.enable {
+  config = lib.mkIf cfg.enable {
     # Install the L5P-Keyboard-RGB utility from flake inputs
     environment.systemPackages = [
       inputs.l5p-keyboard-rgb.packages.${pkgs.stdenv.hostPlatform.system}.default

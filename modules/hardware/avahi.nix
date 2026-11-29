@@ -1,18 +1,14 @@
-{ config, pkgs, lib, ... }:
+{ config, lib, ... }:
 
-with lib;
 let
   cfg = config.modules.hardware.avahi;
 in {
-  options.modules.hardware.avahi = {
-    enable = mkOption {
-      type = types.bool;
+  options.modules.hardware.avahi.enable =
+    lib.mkEnableOption "mDNS publishing (<hostname>.local) on physical LAN interfaces" // {
       default = true;
-      description = "Publish this host as <hostname>.local over mDNS so it stays reachable on any LAN without a fixed IP";
     };
-  };
 
-  config = mkIf cfg.enable {
+  config = lib.mkIf cfg.enable {
     services.avahi = {
       enable = true;
       settings.publish = {

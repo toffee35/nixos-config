@@ -1,26 +1,25 @@
 { config, pkgs, lib, ... }:
 
-with lib;
 let
   cfg = config.modules.development.docker;
+  user = config.modules.user.name;
+  userHome = config.users.users.${user}.home;
+  wgAddr = config.modules.hardware.wireguard.address;
 in {
-  options.modules.development.docker = {
-    enable = mkOption {
-      type = types.bool;
+  options.modules.development.docker.enable =
+    lib.mkEnableOption "Docker and declarative containers" // {
       default = true;
-      description = "Enable Docker and configure firewall for local access";
     };
-  };
 
-  config = mkIf cfg.enable {
+  config = lib.mkIf cfg.enable {
     assertions = [ {
       assertion = config.modules.hardware.wireguard.enable;
       message = "Portainer and Transmission bind to WireGuard; enable it or disable the Docker module.";
     } ];
     virtualisation.docker.enable = true;
-    
+
     # Allow user to access docker without sudo
-    users.users.${config.modules.user.name}.extraGroups = [ "docker" ];
+    users.users.${user}.extraGroups = [ "docker" ];
 
     # Docker keeps its own garbage and nix.gc never touches it: stopped
     # containers, dangling images and the build cache added up to ~21 GB here.
@@ -50,7 +49,7 @@ in {
           # specific IP is what actually restricts reachability here — the
           # admin UI is reachable from the laptop itself and over the
           # WireGuard tunnel, but not from the raw LAN.
-          ports = [ "127.0.0.1:9000:9000" "10.100.0.1:9000:9000" ];
+          ports = [ "127.0.0.1:9000:9000" "${wgAddr}:9000:9000" ];
           volumes = [
             "/var/run/docker.sock:/var/run/docker.sock"
             "portainer_data:/data"
@@ -80,19 +79,19 @@ in {
           image = "linuxserver/transmission@sha256:0913501f5d05c019f5e3555a3299df1d8de420fdf882c92a8857787f9fbf999d";
           ports = [
             "127.0.0.1:9091:9091"
-            "10.100.0.1:9091:9091"
+            "${wgAddr}:9091:9091"
             "51413:51413"
             "51413:51413/udp"
           ];
           environment = {
             PUID = "1000";
             PGID = "100";
-            TZ = "Europe/Belgrade";
+            TZ = config.time.timeZone;
           };
           volumes = [
-            "/home/${config.modules.user.name}/Downloads/transmission/config:/config"
-            "/home/${config.modules.user.name}/Downloads:/downloads"
-            "/home/${config.modules.user.name}/Downloads/transmission/watch:/watch"
+            "${userHome}/Downloads/transmission/config:/config"
+            "${userHome}/Downloads:/downloads"
+            "${userHome}/Downloads/transmission/watch:/watch"
           ];
         };
       };
@@ -108,47 +107,43 @@ in {
     # shorter ones with forceChangePassword, which makes the UI demand a change
     # at every login. Lowering RequiredPasswordLength clears that flag.
     # Re-running is harmless.
-    systemd.services.portainer-configure = {
-      description = "Apply Portainer settings that only exist in its runtime database";
-      after = [ "docker-portainer.service" ];
-      requires = [ "docker-portainer.service" ];
-      wantedBy = [ "multi-user.target" ];
-      path = [ pkgs.curl pkgs.jq ];
-      serviceConfig = {
-        Type = "oneshot";
-        RemainAfterExit = true;
+    systemd.services = {
+      portainer-configure = {
+        description = "Apply Portainer settings that only exist in its runtime database";
+        after = [ "docker-portainer.service" ];
+        requires = [ "docker-portainer.service" ];
+        wantedBy = [ "multi-user.target" ];
+        path = [ pkgs.curl pkgs.jq ];
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+        };
+        script = ''
+          api=http://127.0.0.1:9000/api
+
+          # The container is "started" as soon as docker returns, but the HTTP
+          # server needs a moment more before it answers.
+          for _ in $(seq 60); do
+            curl -sf "$api/system/status" > /dev/null && break
+            sleep 1
+          done
+
+          jwt=$(jq -nc --arg p "$(cat ${lib.escapeShellArg config.modules.secrets.paths.portainer})" \
+                  '{username: "admin", password: $p}' \
+                | curl -sf -X POST "$api/auth" -H 'Content-Type: application/json' -d @- \
+                | jq -r .jwt)
+
+          curl -sf -X PUT "$api/settings" \
+            -H "Authorization: Bearer $jwt" \
+            -H 'Content-Type: application/json' \
+            -d '{"InternalAuthSettings":{"RequiredPasswordLength":1}}' > /dev/null
+        '';
       };
-      script = ''
-        api=http://127.0.0.1:9000/api
-
-        # The container is "started" as soon as docker returns, but the HTTP
-        # server needs a moment more before it answers.
-        for _ in $(seq 60); do
-          curl -sf "$api/system/status" > /dev/null && break
-          sleep 1
-        done
-
-        jwt=$(jq -nc --arg p "$(cat ${lib.escapeShellArg config.modules.secrets.paths.portainer})" \
-                '{username: "admin", password: $p}' \
-              | curl -sf -X POST "$api/auth" -H 'Content-Type: application/json' -d @- \
-              | jq -r .jwt)
-
-        curl -sf -X PUT "$api/settings" \
-          -H "Authorization: Bearer $jwt" \
-          -H 'Content-Type: application/json' \
-          -d '{"InternalAuthSettings":{"RequiredPasswordLength":1}}' > /dev/null
-      '';
-    };
-
-    # Both containers bind to the wg0 address; make sure the tunnel is up
-    # first, otherwise those specific port bindings fail at container start.
-    systemd.services."docker-portainer" = {
+    } // lib.genAttrs [ "docker-portainer" "docker-transmission" ] (_: {
+      # Both containers bind to the wg0 address; make sure the tunnel is up
+      # first, otherwise those specific port bindings fail at container start.
       after = [ "wireguard-wg0.service" ];
       requires = [ "wireguard-wg0.service" ];
-    };
-    systemd.services."docker-transmission" = {
-      after = [ "wireguard-wg0.service" ];
-      requires = [ "wireguard-wg0.service" ];
-    };
+    });
   };
 }

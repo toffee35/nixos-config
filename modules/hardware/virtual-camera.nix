@@ -1,18 +1,14 @@
-{ config, pkgs, lib, ... }:
+{ config, lib, ... }:
 
-with lib;
 let
   cfg = config.modules.hardware.virtualCamera;
 in {
-  options.modules.hardware.virtualCamera = {
-    enable = mkOption {
-      type = types.bool;
+  options.modules.hardware.virtualCamera.enable =
+    lib.mkEnableOption "v4l2loopback so OBS can expose a virtual camera" // {
       default = true;
-      description = "Enable v4l2loopback so OBS can expose a virtual camera";
     };
-  };
 
-  config = mkIf cfg.enable {
+  config = lib.mkIf cfg.enable {
     # OBS writes into a loopback device and everything else sees an ordinary
     # webcam. The module is built against the running kernel, so it can be
     # modprobe'd straight after a switch — no reboot needed unless the kernel

@@ -1,12 +1,9 @@
-{ config, lib, ... }:
+{ lib, ... }:
 
-with lib;
 {
-  options.modules.user = {
-    name = mkOption {
-      type = types.str;
-      default = "n";
-      description = "Primary user account name";
-    };
+  options.modules.user.name = lib.mkOption {
+    type = lib.types.str;
+    default = "n";
+    description = "Primary user account name";
   };
 }

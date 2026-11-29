@@ -1,24 +1,27 @@
-{ config, pkgs, lib, ... }:
+{ config, lib, ... }:
 
-with lib;
 let
   cfg = config.modules.hardware.wireguard;
 in {
   options.modules.hardware.wireguard = {
-    enable = mkOption {
-      type = types.bool;
+    enable = lib.mkEnableOption "a local WireGuard VPN server for LAN-only access" // {
       default = true;
-      description = "Enable a local WireGuard VPN server for LAN-only access";
     };
 
-    port = mkOption {
-      type = types.port;
+    address = lib.mkOption {
+      type = lib.types.str;
+      default = "10.100.0.1";
+      description = "Server IPv4 address on the wg0 interface";
+    };
+
+    port = lib.mkOption {
+      type = lib.types.port;
       default = 51820;
       description = "UDP port WireGuard listens on";
     };
   };
 
-  config = mkIf cfg.enable {
+  config = lib.mkIf cfg.enable {
     networking.firewall.allowedUDPPorts = [ cfg.port ];
 
     # Peers connected over wg0 get full access to whatever's listening on the
@@ -35,7 +38,7 @@ in {
     #   wg genkey | sudo tee /etc/wireguard/private.key > /dev/null
     #   sudo chmod 600 /etc/wireguard/private.key
     networking.wireguard.interfaces.wg0 = {
-      ips = [ "10.100.0.1/24" ];
+      ips = [ "${cfg.address}/24" ];
       listenPort = cfg.port;
       privateKeyFile = config.modules.secrets.paths.wireguard;
 

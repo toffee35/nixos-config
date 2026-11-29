@@ -1,6 +1,6 @@
 # nixos-config
 
-Personal NixOS flake for `0NLaptopLegion` (Lenovo Legion 16ACH6H, Hyprland, NVIDIA RTX 3060).
+Personal NixOS flake for `0NLaptopLegion` (Lenovo Legion 16ACH6H, niri + Dux Shell, NVIDIA RTX 3060).
 
 ## Layout
 
@@ -12,10 +12,10 @@ hosts/laptop/                # host-specific config + hardware-configuration.nix
 modules/                     # explicit imports in modules/default.nix
 pkgs/                        # helper derivations (not imported as modules)
 secrets/                     # encrypted credentials; see secrets/README.md
-  user.nix, theme.nix        # shared user name + Tokyo Night color palette
+  user.nix                   # shared user name
   nix-settings.nix           # flakes, caches, gc
   hardware/                  # audio + Bluetooth, nvidia, boot (GRUB), battery, legion-rgb, quadcast-rgb, wireguard
-  desktop/                   # hyprland, waybar, hyprlock, hypridle, wofi, sddm, thunar, kitty, theme-gtk, easyeffects
+  desktop/                   # niri + Dux Shell (DMS), session-tools, sddm, thunar, kitty, theme-gtk, easyeffects
   development/                # docker, languages (dev toolchains/IDEs), ollama
   apps/                       # browsers, chat, media, mime defaults
   shell/                      # zsh
@@ -49,12 +49,20 @@ Implementation and activation instructions: [reliability changes](docs/reliabili
 
 ## Notable setup / things that need manual steps
 
-- **Hyprland 0.57+** uses Home Manager's Lua configuration generator.
-  `pkgs/hyprland-settings.nix` declares native Lua settings and dispatchers;
-  `nix flake check` validates the generated configuration with Hyprland itself.
-  The old `hyprland.conf` format is no longer supported.
-  Waybar uses `ext/workspaces` to activate workspaces through the standard
-  Wayland protocol. Workspaces 1–5 are persistent rules in Hyprland itself.
+- **Desktop: niri + Dux Shell** (`desktop/niri.nix`). niri is the compositor,
+  Dux Shell (DMS, by Dux Labs) is the whole shell: bar, launcher, notifications,
+  lock screen and idle, wallpaper, polkit agent, control center.
+  - `desktop/niri/config.kdl` holds binds, layout and window rules; it is
+    validated by `niri validate` at build time and by `nix flake check`.
+    Per-host outputs go in `modules.desktop.niri.outputs` (KDL).
+  - DMS settings this config owns (the bar layout) are declared in
+    `desktop/niri.nix` and written to `~/.config/dms/config.d/10-nix.json`;
+    DMS layers that over its own `settings.json`, so everything else stays
+    editable in the DMS UI (`Super+,`). DMS's generated niri pieces (theme
+    colours, UI-edited binds) live in `~/.config/niri/dms/` and are included.
+  - niri has no sticky windows; `niri-pip-follow` moves picture-in-picture
+    windows (`modules.desktop.niri.pipTitleRegex`) to the focused workspace.
+  - Keyboard shortcuts: `Super+Shift+/`.
 
 - **Minecraft** (`apps/minecraft.nix`): PollyMC Continued supports offline
   profiles and third-party authentication. Multiplayer requires a server that
@@ -125,7 +133,7 @@ Implementation and activation instructions: [reliability changes](docs/reliabili
 
 - **NVIDIA suspend/resume** (`hardware/nvidia.nix`): `powerManagement.enable = true` is required —
   without it, resuming from lid-close sleep corrupts the DRM atomic modeset and crashes the
-  Hyprland session (shows as a blank grey screen with a dead cursor).
+  compositor session (shows as a blank grey screen with a dead cursor).
 - **CPU power policy** (`hosts/laptop/default.nix`): TLP is the sole CPU policy
   manager; auto-cpufreq is disabled. amd-pstate-epp uses dynamic `powersave`,
   with `balance_performance` and boost on AC, `balance_power` and no boost on
@@ -133,8 +141,7 @@ Implementation and activation instructions: [reliability changes](docs/reliabili
 - **Battery charge limit** (`hardware/battery.nix`): held near **80%** (`modules.hardware.battery.limit`).
   This laptop has no `charge_control_end_threshold` — the only knob is ideapad's binary
   `conservation_mode`, whose own cap sits around 60% — so the limit is approximated: a 1-minute
-  timer flips that flag on above 80% and off below 77% (`hysteresis`). Click the battery in
-  waybar, or run `battery-charge-toggle`, to switch between the limit and charging to 100%; the
+  timer flips that flag on above 80% and off below 77% (`hysteresis`). Run `battery-charge-toggle`, to switch between the limit and charging to 100%; the
   mode lives in `/run`, so every boot starts capped again.
 - **EasyEffects** (`desktop/easyeffects.nix`): enabled through the home-manager service, which
   installs it and runs it in the background so effects apply without the window open. No presets
@@ -184,24 +191,10 @@ Implementation and activation instructions: [reliability changes](docs/reliabili
 - **SDDM astronaut theme** (`desktop/sddm.nix`): `UseRealName` is overridden off via the
   package's `themeConfig`, so the login field shows the actual username instead of the account's
   GECOS description.
-- **Keyboard layout in the bar** (`desktop/waybar.nix`): waybar's own `hyprland/language` module
-  cannot read this laptop's keyboard. It locates the device/layout boundary in the event by the
-  last `(`, and the device is called `ite-device(8910)-keyboard`, so the layout is parsed out of
-  the wrong place — it worked for `English (US)` only because that name happens to contain a
-  parenthesis too, and `Russian` came out blank. Replaced by `custom/language`, a script that
-  matches the device exactly and streams Hyprland's event socket. Labels are configurable via
-  `modules.desktop.waybar.languageLabels`; the keyboard is resolved at runtime (`main: true`)
-  instead of being hardcoded.
-- **Monitors** (`desktop/hyprland.nix`): `modules.desktop.hyprland.monitors`, a list of Hyprland
-  `name,resolution@refresh,position,scale` lines. Defaults to every output at its preferred mode.
-- **Screenshots** (`desktop/hyprland.nix`): `Print` = full screen, `SUPER+Print` = region select
-  (screen freezes via `hyprpicker -rz` during selection, like grimblast's `--freeze`). Saved to
-  `~/Pictures`.
-- **Hide a window from screen share**: `SUPER+SHIFT+H` toggles Hyprland's native
-  `no_screen_share` rule on the focused window.
+- **Screenshots**: niri's own — `Print` = region, `Super+Print` = screen,
+  `Alt+Print` = window. Saved to `~/Pictures` and copied to the clipboard.
 
 ## Adding a new module
 
 Copy the shape of an existing one under `modules/<category>/`, add an `enable` option and wrap
-`config` in `mkIf cfg.enable`. Nothing has to be registered: `modules/default.nix` imports every
-`.nix` file under `modules/` recursively.
+`config` in `lib.mkIf cfg.enable`, then add its path to `imports` in `modules/default.nix`.

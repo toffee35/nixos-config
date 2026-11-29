@@ -1,18 +1,14 @@
 { config, pkgs, lib, ... }:
 
-with lib;
 let
   cfg = config.modules.desktop.theme-gtk;
 in {
-  options.modules.desktop.theme-gtk = {
-    enable = mkOption {
-      type = types.bool;
+  options.modules.desktop.theme-gtk.enable =
+    lib.mkEnableOption "GTK/Qt dark theming, cursor, and system fonts" // {
       default = true;
-      description = "Enable GTK/Qt dark theming, cursor, and system fonts";
     };
-  };
 
-  config = mkIf cfg.enable {
+  config = lib.mkIf cfg.enable {
     home-manager.users.${config.modules.user.name} = {
       # GTK Dark Theme Configuration
       gtk = {

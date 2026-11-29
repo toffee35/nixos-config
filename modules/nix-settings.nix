@@ -1,18 +1,14 @@
-{ config, pkgs, lib, ... }:
+{ config, lib, ... }:
 
-with lib;
 let
   cfg = config.modules.nix-settings;
 in {
-  options.modules.nix-settings = {
-    enable = mkOption {
-      type = types.bool;
+  options.modules.nix-settings.enable =
+    lib.mkEnableOption "common Nix settings (flakes, GC, binary caches, allowUnfree)" // {
       default = true;
-      description = "Enable common Nix settings (flakes, GC, binary caches, allowUnfree)";
     };
-  };
 
-  config = mkIf cfg.enable {
+  config = lib.mkIf cfg.enable {
     # Enable flakes and unified CLI
     nix.settings.experimental-features = [ "nix-command" "flakes" ];
 

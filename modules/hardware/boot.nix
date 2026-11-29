@@ -1,18 +1,14 @@
-{ config, pkgs, lib, ... }:
+{ config, lib, ... }:
 
-with lib;
 let
   cfg = config.modules.hardware.boot;
 in {
-  options.modules.hardware.boot = {
-    enable = mkOption {
-      type = types.bool;
+  options.modules.hardware.boot.enable =
+    lib.mkEnableOption "standard GRUB EFI bootloader configuration" // {
       default = true;
-      description = "Enable standard GRUB EFI bootloader configuration";
     };
-  };
 
-  config = mkIf cfg.enable {
+  config = lib.mkIf cfg.enable {
     # Bootloader (Using GRUB as requested)
     boot.loader.grub = {
       enable = true;

@@ -1,33 +1,30 @@
 { config, pkgs, lib, ... }:
 
-with lib;
 let
   cfg = config.modules.desktop.easyeffects;
 in {
   options.modules.desktop.easyeffects = {
-    enable = mkOption {
-      type = types.bool;
+    enable = lib.mkEnableOption "EasyEffects audio effects for PipeWire" // {
       default = true;
-      description = "Enable EasyEffects audio effects for PipeWire";
     };
 
-    excludedOutputDevices = mkOption {
-      type = types.listOf types.str;
+    excludedOutputDevices = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
       default = [ "alsa_output.pci-0000_05_00.6.analog-stereo" ];
       description = "Output devices that bypass automatic EasyEffects processing.";
     };
   };
 
-  config = mkIf cfg.enable {
+  config = lib.mkIf cfg.enable {
     home-manager.users.${config.modules.user.name} = { config, ... }: let
       settingsFile = "${config.xdg.configHome}/easyeffects/db/easyeffectsrc";
       configureOutputs = pkgs.writeShellScript "easyeffects-output-routing" ''
         set -eu
-        ${pkgs.coreutils}/bin/mkdir -p ${escapeShellArg (builtins.dirOf settingsFile)}
+        ${pkgs.coreutils}/bin/mkdir -p ${lib.escapeShellArg (builtins.dirOf settingsFile)}
         ${pkgs.kdePackages.kconfig}/bin/kwriteconfig6 \
-          --file ${escapeShellArg settingsFile} \
+          --file ${lib.escapeShellArg settingsFile} \
           --group EffectsPipelines --key outputSinkBlocklist \
-          ${escapeShellArg (concatStringsSep "," cfg.excludedOutputDevices)}
+          ${lib.escapeShellArg (lib.concatStringsSep "," cfg.excludedOutputDevices)}
       '';
     in {
       # Keep presets writable in the GUI. Only enforce output routing before

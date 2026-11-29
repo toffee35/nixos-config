@@ -1,24 +1,21 @@
 { config, pkgs, lib, ... }:
 
-with lib;
 let
   cfg = config.modules.shell.zsh;
-  flakeDir = "${config.users.users.${config.modules.user.name}.home}/nixos-config";
+  user = config.modules.user.name;
+  flakeDir = "${config.users.users.${user}.home}/nixos-config";
 in {
-  options.modules.shell.zsh = {
-    enable = mkOption {
-      type = types.bool;
+  options.modules.shell.zsh.enable =
+    lib.mkEnableOption "Zsh shell with plugins and completions" // {
       default = true;
-      description = "Enable Zsh shell with plugins and completions";
     };
-  };
 
-  config = mkIf cfg.enable {
+  config = lib.mkIf cfg.enable {
     # Set default shell for user
-    users.users.${config.modules.user.name}.shell = pkgs.zsh;
+    users.users.${user}.shell = pkgs.zsh;
     programs.zsh.enable = true; # Needed for system shell capabilities
 
-    home-manager.users.${config.modules.user.name} = {
+    home-manager.users.${user} = {
       programs.zsh = {
         enable = true;
         enableCompletion = true;

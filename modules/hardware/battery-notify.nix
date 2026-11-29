@@ -1,6 +1,5 @@
 { config, pkgs, lib, ... }:
 
-with lib;
 let
   cfg = config.modules.hardware.batteryNotify;
 
@@ -27,7 +26,7 @@ let
     # Only the lowest threshold crossed since the last notification fires, so
     # unplugging at 20% yields one "25%" warning rather than 50% and 25% at once.
     hit=""
-    for t in ${concatMapStringsSep " " toString thresholds}; do
+    for t in ${lib.concatMapStringsSep " " toString thresholds}; do
       if [ "$cap" -le "$t" ] && [ "$t" -lt "$last" ]; then hit=$t; fi
     done
     [ -z "$hit" ] && exit 0
@@ -38,15 +37,12 @@ let
     echo "$hit" > "$state"
   '';
 in {
-  options.modules.hardware.batteryNotify = {
-    enable = mkOption {
-      type = types.bool;
+  options.modules.hardware.batteryNotify.enable =
+    lib.mkEnableOption "desktop notifications at ${lib.concatMapStringsSep ", " toString thresholds}% battery while discharging" // {
       default = true;
-      description = "Desktop notifications at ${concatMapStringsSep ", " toString thresholds}% battery while discharging";
     };
-  };
 
-  config = mkIf cfg.enable {
+  config = lib.mkIf cfg.enable {
     # A user unit rather than a system one: notify-send needs the session bus.
     home-manager.users.${config.modules.user.name} = {
       systemd.user.services.battery-notify = {

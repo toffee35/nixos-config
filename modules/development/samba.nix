@@ -1,19 +1,17 @@
-{ config, pkgs, lib, ... }:
+{ config, lib, ... }:
 
-with lib;
 let
   cfg = config.modules.development.samba;
   user = config.modules.user.name;
+  userHome = config.users.users.${user}.home;
+  wgAddr = config.modules.hardware.wireguard.address;
 in {
-  options.modules.development.samba = {
-    enable = mkOption {
-      type = types.bool;
+  options.modules.development.samba.enable =
+    lib.mkEnableOption "sharing the user's home directory over SMB through WireGuard" // {
       default = true;
-      description = "Share the user's home directory over SMB, reachable through the WireGuard tunnel";
     };
-  };
 
-  config = mkIf cfg.enable {
+  config = lib.mkIf cfg.enable {
     assertions = [
       { assertion = config.modules.development.docker.enable; message = "Samba requires modules.development.docker.enable."; }
       { assertion = config.modules.hardware.wireguard.enable; message = "Samba binds to WireGuard; enable it or disable Samba."; }
@@ -25,12 +23,12 @@ in {
       # containers in ./docker.nix: Docker's published ports bypass the NixOS
       # firewall, so the bind address is the actual restriction. Port 445 must
       # never face the raw LAN, let alone a cafe network.
-      ports = [ "10.100.0.1:445:445" ];
+      ports = [ "${wgAddr}:445:445" ];
 
-      volumes = [ "/home/${user}:/shares/home" ];
+      volumes = [ "${userHome}:/shares/home" ];
 
       environment = {
-        TZ = "Europe/Belgrade";
+        TZ = config.time.timeZone;
 
         # Map the SMB account onto the real user so files keep their ownership
         # instead of landing as root.

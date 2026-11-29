@@ -1,6 +1,5 @@
 { config, pkgs, lib, ... }:
 
-with lib;
 let
   cfg = config.modules.hardware.battery;
 
@@ -49,20 +48,18 @@ let
   '';
 in {
   options.modules.hardware.battery = {
-    enable = mkOption {
-      type = types.bool;
+    enable = lib.mkEnableOption "holding the battery near a charge limit instead of charging it full" // {
       default = true;
-      description = "Hold the battery near a charge limit instead of charging it full";
     };
 
-    limit = mkOption {
-      type = types.ints.between 50 100;
+    limit = lib.mkOption {
+      type = lib.types.ints.between 50 100;
       default = 80;
       description = "Percentage to stop charging at";
     };
 
-    hysteresis = mkOption {
-      type = types.ints.between 1 20;
+    hysteresis = lib.mkOption {
+      type = lib.types.ints.between 1 20;
       default = 3;
       description = ''
         How far below the limit the charge may fall before charging resumes.
@@ -72,7 +69,7 @@ in {
     };
   };
 
-  config = mkIf cfg.enable {
+  config = lib.mkIf cfg.enable {
     # The toggle runs as the user, so both files have to be group writable.
     systemd.tmpfiles.rules = [
       "z ${conservation} 0664 root users -"
