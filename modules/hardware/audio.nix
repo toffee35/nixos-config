@@ -51,6 +51,13 @@
           actions.update-props = {
             "api.alsa.period-size" = 1024;
             "node.force-quantum" = 1024;
+            # Capture nodes outrank playback for driving the graph, so with the
+            # QuadCast plugged in (priority.driver 2109) the speakers became a
+            # follower of the mic's USB clock. The two clocks drift, and every
+            # resync was audible as crackling (pw-top ERR climbing on this node
+            # while the mic was driving). Make the speakers the driver instead;
+            # the mic then follows, where adaptive resampling is inaudible.
+            "priority.driver" = 3000;
           };
         }
       ];
@@ -110,7 +117,6 @@
       alsa.enable = true;
       alsa.support32Bit = true;
       pulse.enable = true;
-      jack.enable = true;
     };
 
     # ── Hardware: Bluetooth ────────────────────────────────────────────────────
