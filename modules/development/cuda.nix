@@ -35,7 +35,7 @@ in {
 
   config = lib.mkIf cfg.enable {
     # CUDA 13.2 from the flake's pinned Nixpkgs, matching cu132 wheels and the
-    # installed R595 driver. Keep CUDA support local to the toolkit rather
+    # installed NVIDIA driver. Keep CUDA support local to the toolkit rather
     # than rebuilding every CUDA-capable package globally.
     environment.systemPackages = [ cfg.package ];
     environment.sessionVariables = {

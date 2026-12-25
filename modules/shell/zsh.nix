@@ -31,6 +31,7 @@ in {
         shellAliases = {
           ll = "ls -la";
           rbld = "sudo nixos-rebuild switch --flake ${flakeDir}#laptop";
+          rbld-boot = "sudo nixos-rebuild boot --flake ${flakeDir}#laptop";
           updt = "nix flake update --flake ${flakeDir}";
           pwr  = "systemctl poweroff";
           rbt  = "systemctl reboot";

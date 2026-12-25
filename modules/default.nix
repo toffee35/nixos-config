@@ -24,6 +24,7 @@
     ./hardware/battery-notify.nix
     ./hardware/battery.nix
     ./hardware/boot.nix
+    ./hardware/cloudflare-warp.nix
     ./hardware/legion-rgb.nix
     ./hardware/nvidia.nix
     ./hardware/quadcast-rgb.nix

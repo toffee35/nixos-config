@@ -10,12 +10,12 @@ in {
 
     excludedOutputDevices = lib.mkOption {
       type = lib.types.listOf lib.types.str;
-      default = [ "alsa_output.pci-0000_05_00.6.analog-stereo" ];
+      default = lib.optional (config.modules.hardware.audio.speakerNode != null) config.modules.hardware.audio.speakerNode;
       description = "Output devices that bypass automatic EasyEffects processing.";
     };
   };
 
-  config = lib.mkIf cfg.enable {
+  config = lib.mkIf (cfg.enable && config.modules.hardware.audio.enable) {
     home-manager.users.${config.modules.user.name} = { config, ... }: let
       settingsFile = "${config.xdg.configHome}/easyeffects/db/easyeffectsrc";
       configureOutputs = pkgs.writeShellScript "easyeffects-output-routing" ''

@@ -3,6 +3,8 @@
 # Desktop helpers that do not depend on the compositor: audio keys, the
 # WirePlumber restart, and the everyday Wayland utilities.
 let
+  cfg = config.modules.desktop.session-tools;
+
   # Every capture node, not just the default one. The default source is
   # EasyEffects' virtual easyeffects_source, which Discord records from, while
   # EasyEffects itself reads the QuadCast directly — so muting only the
@@ -60,37 +62,45 @@ let
   '';
 in
 {
-  environment.sessionVariables = {
-    # Electron/Chromium apps (Discord, VS Code) on native Wayland; also needed
-    # for Discord's screen share to find the portal.
-    NIXOS_OZONE_WL = "1";
-  };
+  options.modules.desktop.session-tools.enable =
+    lib.mkEnableOption "desktop audio/portal helpers and everyday Wayland utilities" // {
+      default = true;
+    };
 
-  home-manager.users.${config.modules.user.name} = {
-    # A system switch can restart PipeWire after the portals, leaving their
-    # capture connection stale. Restart them with PipeWire, after it is ready.
-    xdg.configFile = lib.genAttrs [
-      "systemd/user/xdg-desktop-portal.service.d/pipewire.conf"
-      "systemd/user/xdg-desktop-portal-gnome.service.d/pipewire.conf"
-    ] (_: {
-      text = ''
-        [Unit]
-        Requires=pipewire.service
-        After=pipewire.service
-        PartOf=pipewire.service
-      '';
-    });
+  config = lib.mkIf cfg.enable {
+    environment.sessionVariables = {
+      # Electron/Chromium apps (Discord, VS Code) on native Wayland; also needed
+      # for Discord's screen share to find the portal.
+      NIXOS_OZONE_WL = "1";
+    };
 
-    home.packages = with pkgs; [
-      pavucontrol
-      wl-clipboard
-      libnotify
-      fastfetch
-      btop
-      brightnessctl
-      mute-all
-      mic-toggle
-      sound-restart
-    ];
+    home-manager.users.${config.modules.user.name} = {
+      # A system switch can restart PipeWire after the portals, leaving their
+      # capture connection stale. Restart them with PipeWire, after it is ready.
+      xdg.configFile = lib.genAttrs [
+        "systemd/user/xdg-desktop-portal.service.d/pipewire.conf"
+        "systemd/user/xdg-desktop-portal-gnome.service.d/pipewire.conf"
+      ] (_: {
+        text = ''
+          [Unit]
+          Requires=pipewire.service
+          After=pipewire.service
+          PartOf=pipewire.service
+        '';
+      });
+
+      home.packages = with pkgs; [
+        pavucontrol
+        wl-clipboard
+        wf-recorder
+        libnotify
+        fastfetch
+        btop
+        brightnessctl
+        mute-all
+        mic-toggle
+        sound-restart
+      ];
+    };
   };
 }

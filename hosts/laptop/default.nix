@@ -1,4 +1,4 @@
-{ config, pkgs, ... }:
+{ config, pkgs, inputs, ... }:
 
 {
   imports = [
@@ -11,6 +11,9 @@
   # Built-in CSOT MNG007DA1-1 panel, 2560x1600 at 165 Hz. niri ignores the
   # panel's BT.2020/HDR claims (it has no colour management), which is what the
   # panel's plain-sRGB primaries want anyway.
+  modules.desktop.niri.package =
+    inputs.niri-unstable.packages.${pkgs.stdenv.hostPlatform.system}.default;
+
   modules.desktop.niri.outputs = ''
     output "eDP-1" {
         mode "2560x1600@165.019"
@@ -37,49 +40,30 @@
     });
 
   # Lenovo Legion kernel driver for advanced fan control and power profile monitoring.
-  #
-  # Two problems, verified live before writing this:
-  # 1. The custom module's legion-laptop.ko collides in name/path with the in-tree
-  #    mainline driver of the same name. Both `modprobe legion-laptop` (explicit
-  #    name) and the module-tree merge consistently resolve to the STOCK file, not
-  #    the custom one — blacklisting only stops automatic hotplug-triggered loads,
-  #    not an explicit modprobe by name, so we sidestep name-based resolution
-  #    entirely and insmod the custom .ko by its exact store path instead.
-  # 2. Even loaded, the custom module silently skips registering its hwmon/
-  #    fan-control interface unless given `force=1` — LenovoLegionLinux has a
-  #    hardcoded per-model allowlist and this laptop isn't recognized on it, so
-  #    without force it loads "successfully" but legion_cli/legion_gui just see
-  #    "hwmon dir not found".
-  #
-  # No off-the-shelf NixOS module handles this (checked nixos-hardware's
-  # lenovo/legion/16ach6h — GPU switching only, no fan-control code; LenovoLegionLinux
-  # itself ships no nixosModule) — this is a hand-rolled but standard NixOS pattern.
-  boot.blacklistedKernelModules = [ "legion_laptop" ];
+  # Installed under updates/legion-laptop.ko.xz, which takes precedence over any
+  # in-tree module in depmod's search order. `force=1` is required because this
+  # model is not on LenovoLegionLinux's hardcoded allowlist; without it the
+  # module loads without registering its hwmon/fan-control interface.
   boot.extraModulePackages = [ config.boot.kernelPackages.lenovo-legion-module ];
-
-  systemd.services.legion-laptop-module = {
-    description = "Load custom LenovoLegionLinux legion-laptop.ko (force=1, overrides in-tree driver of the same name)";
-    wantedBy = [ "multi-user.target" ];
-    restartIfChanged = false;
-    unitConfig = {
-      ConditionKernelVersion = config.boot.kernelPackages.kernel.modDirVersion;
-      ConditionPathExists = "!/sys/module/legion_laptop";
-    };
-    serviceConfig = {
-      Type = "oneshot";
-      RemainAfterExit = true;
-      ExecStart =
-        let
-          mod = config.boot.kernelPackages.lenovo-legion-module;
-          kver = config.boot.kernelPackages.kernel.modDirVersion;
-        in
-        "${pkgs.kmod}/bin/insmod ${mod}/lib/modules/${kver}/kernel/drivers/platform/x86/legion-laptop.ko force=1";
-    };
-  };
+  boot.kernelModules = [ "legion_laptop" ];
+  boot.extraModprobeConfig = ''
+    options legion_laptop force=1
+  '';
 
   # ── Networking ─────────────────────────────────────────────────────────────
   networking.hostName = "0NLaptopLegion";
   networking.networkmanager.enable = true;
+
+  # Host-specific hardware identifiers for shared modules.
+  modules.hardware.avahi.allowInterfaces = [ "wlp4s0" "eno1" ];
+  modules.hardware.audio.speakerNode = "alsa_output.pci-0000_05_00.6.analog-stereo";
+
+  # Periodic checksum verification for the encrypted Btrfs filesystem (/, /home, /nix).
+  services.btrfs.autoScrub = {
+    enable = true;
+    interval = "monthly";
+    fileSystems = [ "/" ];
+  };
 
   # ── Locale ─────────────────────────────────────────────────────────────────
   time.timeZone = "Europe/Belgrade";
@@ -133,12 +117,13 @@
     # `input` lets DMS's evdev manager read CapsLock/NumLock state for its OSD.
     extraGroups = [ "networkmanager" "wheel" "audio" "video" "input" ];
 
-    # Phone's SSH key. Only the PUBLIC half lives here — safe to commit; the
-    # private half lives on the phone alone and is never stored in this repo.
-    # Password auth is off (see services.openssh below), so this list is the
-    # only way in over SSH.
+    # Phone SSH keys. Only the PUBLIC halves live here — safe to commit; private
+    # keys live on the phone alone and are never stored in this repo.
+    # Password auth is off (see services.openssh below). Remove `~/.ssh/authorized_keys`
+    # after switching so this list is the single source of truth.
     openssh.authorizedKeys.keys = [
       "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILrzYIFt3FDb89y0repJSLZrO/gmTnPWr+POb1S14urq phone@0NLaptopLegion"
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHp2w1weXzLyroePMbPFRvCC4OPrmLc3H6Zi2Gu7haC0 termux-phone"
     ];
   };
 

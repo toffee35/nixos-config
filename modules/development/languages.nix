@@ -70,8 +70,8 @@ in {
         just
 
         # IDEs and editors
-        jetbrains.pycharm
-        jetbrains.rust-rover
+        pycharm
+        rust-rover
         zed-editor
       ];
 

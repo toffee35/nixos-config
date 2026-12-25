@@ -59,25 +59,26 @@ in {
 
     services.tumbler.enable = true;
 
-    home-manager.users.${config.modules.user.name} = { lib, ... }: {
-      # GVfs elevates file operations through polkit; Thunar itself stays in
-      # the user's session. Docker's on-disk ownership and modes stay intact.
-      home.activation.dockerBookmarks = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-        run ${dockerBookmarks}
-      '';
+    home-manager.users.${config.modules.user.name} = { lib, ... }:
+      lib.mkIf config.modules.development.docker.enable {
+        # GVfs elevates file operations through polkit; Thunar itself stays in
+        # the user's session. Docker's on-disk ownership and modes stay intact.
+        home.activation.dockerBookmarks = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+          run ${dockerBookmarks}
+        '';
 
-      xdg.desktopEntries.docker-files = {
-        name = "Файлы Docker";
-        comment = "Открыть хранилище Docker с правами администратора";
-        exec = "${config.programs.thunar.finalPackage}/bin/thunar admin:///var/lib/docker";
-        icon = "folder-system";
-        terminal = false;
-        categories = [ "System" "FileManager" ];
+        xdg.desktopEntries.docker-files = {
+          name = "Файлы Docker";
+          comment = "Открыть хранилище Docker с правами администратора";
+          exec = "${config.programs.thunar.finalPackage}/bin/thunar admin:///var/lib/docker";
+          icon = "folder-system";
+          terminal = false;
+          categories = [ "System" "FileManager" ];
+        };
+
+        # gvfs's admin:// backend (Thunar as root) asks polkit, and polkit needs
+        # an authentication agent to show the prompt. Dux Shell (DMS) runs one
+        # in the niri session; see ./niri.nix.
       };
-
-      # gvfs's admin:// backend (Thunar as root) asks polkit, and polkit needs
-      # an authentication agent to show the prompt. Dux Shell (DMS) runs one
-      # in the niri session; see ./niri.nix.
-    };
   };
 }

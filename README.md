@@ -14,11 +14,11 @@ pkgs/                        # helper derivations (not imported as modules)
 secrets/                     # encrypted credentials; see secrets/README.md
   user.nix                   # shared user name
   nix-settings.nix           # flakes, caches, gc
-  hardware/                  # audio + Bluetooth, nvidia, boot (GRUB), battery, legion-rgb, quadcast-rgb, wireguard
-  desktop/                   # niri + Dux Shell (DMS), session-tools, sddm, thunar, kitty, theme-gtk, easyeffects
-  development/                # docker, samba, cuda, languages (dev toolchains/IDEs)
-  apps/                       # browsers, chat, media, mime defaults
-  shell/                      # zsh
+  hardware/                  # audio + Bluetooth, avahi, battery (+ notify), boot (GRUB), cloudflare-warp, legion-rgb, nvidia, quadcast-rgb, virtual-camera, wireguard
+  desktop/                   # niri + Dux Shell (DMS), session-tools, graceful-shutdown, gnome-keyring, sddm, thunar, kitty, theme-gtk, easyeffects
+  development/               # docker, samba, cuda, languages (dev toolchains/IDEs)
+  apps/                      # browsers, chat, AI CLIs, antigravity, minecraft (PollyMC + Bedrock), steam, mime defaults
+  shell/                     # zsh
 ```
 
 Feature modules expose `modules.<category>.<name>.enable` (usually default `true`) so pieces can be
@@ -31,14 +31,18 @@ modules.development.docker.enable = false;
 ## Usage
 
 ```bash
+# run flake checks (niri validation, invariants, shellcheck)
+make check
+
 # check the current diff builds cleanly
-sudo nixos-rebuild dry-build --flake .#laptop
+make dry-build
 
 # build without activating (safe to run anytime)
-sudo nixos-rebuild build --flake .#laptop
+make build
 
-# apply
-sudo nixos-rebuild switch --flake .#laptop
+# apply now, or stage for next reboot (preferred for kernel updates)
+make switch
+make boot
 ```
 
 ## Configuration audit
@@ -89,8 +93,8 @@ Implementation and activation instructions: [reliability changes](docs/reliabili
   `modules.apps.steam.enable = false`.
 
 - **Native CUDA Toolkit** (`development/cuda.nix`): installs CUDA **13.2.2**
-  from `cudaPackages_13_2`, matching `cu132` Python wheels and the R595 NVIDIA
-  driver. Includes `nvcc`, CUDA libraries and `cuda-gdb`. `CUDA_HOME` and
+  from `cudaPackages_13_2`, matching `cu132` Python wheels and the installed
+  NVIDIA driver. Includes `nvcc`, CUDA libraries and `cuda-gdb`. `CUDA_HOME` and
   `CUDA_PATH` point at the toolkit in new login sessions. The `nvcc` wrapper
   supplies include/library paths for builds from an ordinary terminal.
   `TRITON_LIBCUDA_PATH=/run/opengl-driver/lib` lets PyPI Triton/vLLM find

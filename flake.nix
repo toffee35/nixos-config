@@ -53,6 +53,19 @@
       url = "github:toffee35/QuadcastRGB/flake-and-qs2s-fix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    # niri from git, pinned. The 26.04 release can only paint a blocked-out
+    # surface black; hiding it entirely needs `block-out-from ... kind="hide"`,
+    # which is not in any release yet.
+    niri-unstable = {
+      url = "github:niri-wm/niri/cdd93aa124872d7e6e13a8bac95522e688d7583d";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    bedrock-on-linux = {
+      url = "github:Wyze3306/BedrockOnLinux";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =

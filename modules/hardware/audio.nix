@@ -1,11 +1,21 @@
 { config, lib, ... }:
 
-{
-  options.modules.hardware.audio.enable = lib.mkEnableOption "PipeWire audio and Bluetooth" // {
-    default = true;
+let
+  cfg = config.modules.hardware.audio;
+in {
+  options.modules.hardware.audio = {
+    enable = lib.mkEnableOption "PipeWire audio and Bluetooth" // {
+      default = true;
+    };
+
+    speakerNode = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      description = "PipeWire ALSA node name for the built-in speakers needing quantum/driver pinning.";
+    };
   };
 
-  config = lib.mkIf config.modules.hardware.audio.enable {
+  config = lib.mkIf cfg.enable {
     # ── Hardware: Audio ────────────────────────────────────────────────────────
 
     # Without this pipewire runs as SCHED_OTHER with "Max realtime priority 0",
@@ -44,24 +54,25 @@
     # Pinning the minimum only for this one node, rather than for the whole
     # graph: a global default.clock.min-quantum was tried first and stopped
     # Bluetooth A2DP from negotiating a stream at all.
-    services.pipewire.wireplumber.extraConfig."51-speaker-quantum" = {
-      "monitor.alsa.rules" = [
-        {
-          matches = [ { "node.name" = "alsa_output.pci-0000_05_00.6.analog-stereo"; } ];
-          actions.update-props = {
-            "api.alsa.period-size" = 1024;
-            "node.force-quantum" = 1024;
-            # Capture nodes outrank playback for driving the graph, so with the
-            # QuadCast plugged in (priority.driver 2109) the speakers became a
-            # follower of the mic's USB clock. The two clocks drift, and every
-            # resync was audible as crackling (pw-top ERR climbing on this node
-            # while the mic was driving). Make the speakers the driver instead;
-            # the mic then follows, where adaptive resampling is inaudible.
-            "priority.driver" = 3000;
-          };
-        }
-      ];
-    };
+    services.pipewire.wireplumber.extraConfig."51-speaker-quantum" =
+      lib.mkIf (cfg.speakerNode != null) {
+        "monitor.alsa.rules" = [
+          {
+            matches = [ { "node.name" = cfg.speakerNode; } ];
+            actions.update-props = {
+              "api.alsa.period-size" = 1024;
+              "node.force-quantum" = 1024;
+              # Capture nodes outrank playback for driving the graph, so with the
+              # QuadCast plugged in (priority.driver 2109) the speakers became a
+              # follower of the mic's USB clock. The two clocks drift, and every
+              # resync was audible as crackling (pw-top ERR climbing on this node
+              # while the mic was driving). Make the speakers the driver instead;
+              # the mic then follows, where adaptive resampling is inaudible.
+              "priority.driver" = 3000;
+            };
+          }
+        ];
+      };
 
     # Bluetooth headphones went silent after connecting, with EasyEffects
     # routing to them and nothing in the logs but "links failed to activate".
@@ -79,6 +90,16 @@
           matches = [ { "node.name" = "~bluez_output.*"; } ];
           actions.update-props = {
             "session.suspend-timeout-seconds" = 0;
+            # Same graph-merge issue as the built-in speakers above, but worse:
+            # EasyEffects' echo_canceller probes the default sink's monitor,
+            # merging bluez_output (default priority.driver 1010) into the
+            # QuadCast's graph (priority.driver 2109). When api.bluez5.a2dp.sink
+            # starts as a follower of another driver, it transmits zero ACL
+            # packets (BlueZ transport stays "active" and pw-top shows R with
+            # ERR 0, but hciconfig TX stays frozen — total silence until the
+            # node becomes a driver). Outranking ALSA capture (and speakers, in
+            # case both ever share a graph) ensures A2DP always starts as driver.
+            "priority.driver" = 3100;
           };
         }
       ];

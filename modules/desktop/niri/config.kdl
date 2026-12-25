@@ -96,24 +96,51 @@ window-rule {
     draw-border-with-background false
 }
 
-// Fixed workspaces for the apps started below, like the Hyprland setup had.
+// Fixed workspaces for the apps started below.
+workspace "main"
+workspace "social"
+workspace "apps"
 workspace "code"
-workspace "web"
-workspace "chat"
 
 window-rule {
-    match at-startup=true app-id=r#"^jetbrains-"#
-    open-on-workspace "code"
+    match at-startup=true app-id=r#"^google-chrome$"#
+    open-on-workspace "main"
     open-maximized true
 }
 window-rule {
-    match at-startup=true app-id=r#"^google-chrome$"#
-    open-on-workspace "web"
+    match at-startup=true app-id=r#"^org\.telegram\.desktop$"#
+    open-on-workspace "main"
+    open-maximized true
+}
+window-rule {
+    match at-startup=true app-id=r#"^chromium-browser$"#
+    open-on-workspace "social"
     open-maximized true
 }
 window-rule {
     match app-id=r#"^discord$"#
-    open-on-workspace "chat"
+    open-on-workspace "social"
+    open-maximized true
+}
+window-rule {
+    match at-startup=true app-id=r#"^com\.obsproject\.Studio$"#
+    open-on-workspace "social"
+}
+window-rule {
+    match at-startup=true app-id=r#"^thunar$"#
+    open-on-workspace "social"
+}
+window-rule {
+    match at-startup=true app-id=r#"^python3$"#
+    open-on-workspace "apps"
+}
+window-rule {
+    match at-startup=true app-id=r#"^(AppRun|org\.pollymc\.PollyMC)$"#
+    open-on-workspace "apps"
+}
+window-rule {
+    match at-startup=true app-id=r#"^dev\.zed\.Zed$"#
+    open-on-workspace "code"
     open-maximized true
 }
 
@@ -144,9 +171,15 @@ window-rule {
     default-floating-position x=24 y=24 relative-to="bottom-right"
 }
 
-spawn-at-startup "pycharm"
 spawn-at-startup "google-chrome-stable"
+spawn-at-startup "Telegram"
+spawn-at-startup "chromium"
 spawn-at-startup "Discord"
+spawn-at-startup "obs"
+spawn-at-startup "thunar"
+spawn-at-startup "sh" "-c" "cd ~/Projects/ai-trader && exec .venv/bin/ai-trader ui"
+spawn-at-startup "pollymc-continued"
+spawn-at-startup "zeditor"
 
 debug {
     honor-xdg-activation-with-invalid-serial

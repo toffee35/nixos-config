@@ -27,11 +27,8 @@ in {
       dates = "daily";
       options = "--delete-older-than 7d";
     };
+    # Deduplicate new store paths on write instead of scanning the entire store daily.
     nix.settings.auto-optimise-store = true;
-    nix.optimise = {
-      automatic = true;
-      dates = [ "daily" ];
-    };
 
     # System-level binary caches (for the installed system).
     # Note: flake.nix nixConfig sets the same caches for nix CLI on any machine.

@@ -115,22 +115,25 @@ in {
         chromium
         (capMemory { pkg = telegram-desktop; bins = [ "Telegram" ]; high = "600M"; })
         # Measured by PSS, Discord sat on 1347 MB, most of it idle, so it is
-        # capped like Telegram above.
-        #
-        # The XWayland experiment that used to live here is gone: it unset
-        # NIXOS_OZONE_WL to test whether Wayland caused the September crashes,
-        # but it never took effect — the renderer still ran with
-        # --ozone-platform=wayland, because Electron picks Wayland on its own.
-        # So it proved nothing and only added a layer.
-        (capMemory { pkg = discord; bins = [ "discord" "Discord" ]; high = "900M"; })
+        # capped like Telegram above. Electron/Chromium also spawns its own
+        # `app-discord-<pid>.scope`, which escapes `systemd-run --scope`, so a
+        # matching scope prefix drop-in below enforces the same MemoryHigh.
+        (capMemory {
+          pkg = discord;
+          bins = [ "discord" "Discord" ];
+          high = "900M";
+        })
         obsidian
         obs-studio
+        blender
         ffmpeg
         zoom-us
         vlc
         lutris
         opencode
+        claude-code
         deepseek-harness
+        codex
         (callPackage ../../pkgs/kimi-code { }) # Kimi Code CLI, `kimi`
         grok-build
         imv
@@ -143,6 +146,31 @@ in {
         VISUAL = "zeditor";
         TERMINAL = "kitty";
       };
+
+      systemd.user.services.dsh-web = {
+        Unit = {
+          Description = "DeepSeek Harness Web UI";
+          After = [ "network-online.target" ];
+        };
+        Service = {
+          ExecStart = "${pkgs.deepseek-harness}/bin/dsh web --no-open";
+          WorkingDirectory = "%h";
+          Environment = [
+            "PATH=/etc/profiles/per-user/${config.modules.user.name}/bin:/run/current-system/sw/bin"
+          ];
+          Restart = "on-failure";
+          RestartSec = 2;
+        };
+        Install.WantedBy = [ "default.target" ];
+      };
+
+      # Electron moves Discord into `app-discord-<pid>.scope` via D-Bus, leaving
+      # the `systemd-run --scope` wrapper with MemoryHigh=infinity. A dash-prefix
+      # drop-in applies MemoryHigh=900M to every `app-discord-*.scope`.
+      xdg.configFile."systemd/user/app-discord-.scope.d/memory.conf".text = ''
+        [Scope]
+        MemoryHigh=900M
+      '';
 
       # Automatically manage and create standard XDG user directories (Downloads, Documents, etc.)
       xdg.userDirs = {
@@ -167,9 +195,9 @@ in {
           "inode/directory" = "thunar.desktop";
 
           # Text & Code Editing
-          "text/plain" = "zed.desktop";
-          "text/markdown" = "zed.desktop";
-          "application/json" = "zed.desktop";
+          "text/plain" = "dev.zed.Zed.desktop";
+          "text/markdown" = "dev.zed.Zed.desktop";
+          "application/json" = "dev.zed.Zed.desktop";
 
           # Images
           "image/png" = "imv.desktop";
